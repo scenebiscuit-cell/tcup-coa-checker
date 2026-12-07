@@ -1023,17 +1023,24 @@ ${coaText}
     }
     const p = data.product;
     let perUnit = null, perUnitHow = null, perPkg = null, perPkgHow = null, problem = null;
-    const size = p.unit_size, sizeU = p.unit_size_unit;
+    // A size, count, or net weight has to be more than zero. Anything else (a typo, a minus sign) is treated as
+    // not entered, so it can never turn a dose into zero or a negative number that slips under a limit.
+    const positive = v => (typeof v === "number" && v > 0 ? v : null);
+    const entered = v => v !== null && v !== undefined && v !== "";
+    if ([p.unit_size, p.units_per_package, p.net_content].some(v => entered(v) && positive(v) === null))
+      problem = "Dosage unit size, units per package, and net contents must be more than zero.";
+    const size = positive(p.unit_size), sizeU = p.unit_size_unit;
+    const unitsPer = positive(p.units_per_package);
     if (seen.unit) { perUnit = byFamily.unit; perUnitHow = "reported per unit"; }
     else if (seen.mass && size && sizeU === "g") { perUnit = byFamily.mass * size; perUnitHow = `${fmt(byFamily.mass, 2)} mg/g × ${fmt(size, 3)} g`; }
     else if (seen.vol && size && sizeU === "mL") { perUnit = byFamily.vol * size; perUnitHow = `${fmt(byFamily.vol, 2)} mg/mL × ${fmt(size, 3)} mL`; }
     else if ((seen.mass || seen.vol) && size && sizeU) problem = `The COA reports potency per ${seen.mass ? "gram" : "milliliter"} but the dosage unit is given in ${sizeU}.`;
 
-    const net = p.net_content, netU = p.net_content_unit;
+    const net = positive(p.net_content), netU = p.net_content_unit;
     if (seen.pkg) { perPkg = byFamily.pkg; perPkgHow = "reported per package"; }
     else if (seen.mass && net && netU === "g") { perPkg = byFamily.mass * net; perPkgHow = `${fmt(byFamily.mass, 2)} mg/g × ${fmt(net, 2)} g net`; }
     else if (seen.vol && net && netU === "mL") { perPkg = byFamily.vol * net; perPkgHow = `${fmt(byFamily.vol, 2)} mg/mL × ${fmt(net, 2)} mL net`; }
-    else if (perUnit !== null && p.units_per_package) { perPkg = perUnit * p.units_per_package; perPkgHow = `${fmt(perUnit, 2)} mg × ${fmt(p.units_per_package, 0)} units`; }
+    else if (perUnit !== null && unitsPer) { perPkg = perUnit * unitsPer; perPkgHow = `${fmt(perUnit, 2)} mg × ${fmt(unitsPer, 0)} units`; }
 
     return { conc: byFamily, seen, parts, perUnit, perUnitHow, perPkg, perPkgHow, problem };
   }

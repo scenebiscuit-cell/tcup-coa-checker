@@ -73,6 +73,13 @@ test("percent potency converts to mg using the unit weight", () => {
   const r = CORE.evaluate(data);
   assert.equal(r.math.perUnit, 8); // 0.2% = 2 mg/g × 4 g
   assert.equal(r.math.perPkg, 160);
+  // a size, count, or net weight of zero or less is not a size: no dose may be worked out from it
+  for (const bad of [-4, 0]) {
+    const m = CORE.thcMath({ ...data, product: { ...data.product, unit_size: bad, units_per_package: bad, net_content: bad, net_content_unit: "g" } });
+    assert.equal(m.perUnit, null);
+    assert.equal(m.perPkg, null);
+    assert.match(m.problem, /more than zero/);
+  }
 });
 
 test("missing dosage unit size gives a warning, not a pass", () => {
